@@ -180,6 +180,9 @@ pub struct Simulator {
     pub steps_per_clock_transition: u32,
     rng: Rng,
     keys_held: [bool; 128],
+    /// Counts writes into built-in memories (RAM, displays, terminals), so
+    /// the fingerprint need not hash their contents.
+    mem_changes: u64,
 }
 
 impl Simulator {
@@ -213,6 +216,7 @@ impl Simulator {
             steps_per_clock_transition: 250,
             rng: Rng(0x853c_49e6_748f_ea9b),
             keys_held: [false; 128],
+            mem_changes: 0,
         };
         // Cannot fail: the root has no subchips.
         let _ = sim.compile();
@@ -342,6 +346,7 @@ impl Simulator {
             && let Some(comp) = self.comps.get_mut(c as usize)
         {
             load_internal(&mut comp.internal, comp.chip_type, data);
+            self.mem_changes += 1;
         }
     }
 
@@ -410,6 +415,7 @@ impl Simulator {
         if let Some(n) = c.internal.get_mut(terminal::KEY_COUNT) {
             *n = count as u32 + 1;
         }
+        self.mem_changes += 1;
         true
     }
 
@@ -478,11 +484,11 @@ impl Simulator {
         self.instances.get(chip.0 as usize).map(|c| c.chip_type)
     }
 
-    /// A fingerprint of every net and memory value in the simulation. It
-    /// changes whenever anything anywhere changes, so equal fingerprints on
+    /// A fingerprint of every net and memory in the simulation. It changes
+    /// whenever anything anywhere changes, so equal fingerprints on
     /// consecutive steps mean the whole circuit has settled.
     pub fn fingerprint(&self) -> u64 {
-        // FNV-1a over net states and internal memory.
+        // FNV-1a over net states and the count of memory writes.
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         let mut mix = |v: u64| {
             h ^= v;
@@ -491,11 +497,7 @@ impl Simulator {
         for n in &self.nets {
             mix(u64::from(n.to_word()));
         }
-        for c in &self.comps {
-            for &v in &c.internal {
-                mix(u64::from(v));
-            }
-        }
+        mix(self.mem_changes);
         h
     }
 
@@ -541,6 +543,7 @@ impl Simulator {
             comps,
             rng,
             keys_held,
+            mem_changes,
             ..
         } = self;
         let get = |nets: &[PinState], i: u32| nets.get(i as usize).copied().unwrap_or(PinState::DISCONNECTED);
@@ -563,8 +566,10 @@ impl Simulator {
                     }
                 }
                 Op::Comp(c) => {
-                    if let Some(c) = comps.get_mut(c as usize) {
-                        process_comp(c, nets, clock, keys_held);
+                    if let Some(c) = comps.get_mut(c as usize)
+                        && process_comp(c, nets, clock, keys_held)
+                    {
+                        *mem_changes += 1;
                     }
                 }
             }
@@ -1207,49 +1212,59 @@ fn order_ops(
     }
     let mut order = Vec::with_capacity(n);
     let mut loops = Vec::new();
-    let mut indeg = vec![0u32; n];
     let mut placed = vec![false; n];
+    // Ops fed by a net from outside their loop (or by nothing, or a player input).
+    let mut entry = vec![false; n];
+    for (v, op) in ops.iter().enumerate() {
+        op_reads(op, merge_inputs, comps, &mut |net| {
+            let w = writer.get(net as usize).copied().unwrap_or(u32::MAX);
+            if (w == u32::MAX || comp_of.get(w as usize) != comp_of.get(v))
+                && let Some(e) = entry.get_mut(v)
+            {
+                *e = true;
+            }
+        });
+    }
     for (ci, members) in sccs.iter().enumerate().rev() {
         if members.len() == 1 {
             order.extend(members.iter().copied());
             continue;
         }
-        // Inside a loop: ready members first, a random one when stuck.
-        let first = order.len() as u32;
-        for &v in members {
-            for &s in succs(v as usize) {
-                if comp_of[s as usize] == ci as u32 {
-                    indeg[s as usize] += 1;
-                }
-            }
+        // Inside a loop: depth-first from the members fed from outside it
+        // (in random order), each placed after everything it feeds has been
+        // visited, then the list reversed. Only real feedback edges (inside
+        // latches, around registers) point backwards, so the logic between
+        // latches still runs in order and settles in one step.
+        let first = order.len();
+        let mut roots: Vec<u32> = members.iter().copied().filter(|&v| entry[v as usize]).collect();
+        for i in (1..roots.len()).rev() {
+            roots.swap(i, rng.below(i + 1));
         }
-        let mut pending: Vec<u32> = members.clone();
-        let mut ready: Vec<u32> = members.iter().copied().filter(|&v| indeg[v as usize] == 0).collect();
-        let mut left = members.len();
-        while left > 0 {
-            let v = match ready.pop() {
-                Some(v) if !placed[v as usize] => v,
-                Some(_) => continue,
-                None => {
-                    pending.retain(|&v| !placed[v as usize]);
-                    let i = rng.below(pending.len());
-                    pending.get(i).copied().unwrap_or(0)
-                }
-            };
-            placed[v as usize] = true;
-            left -= 1;
-            order.push(v);
-            for &s in succs(v as usize) {
-                let s = s as usize;
-                if comp_of[s] == ci as u32 && !placed[s] {
-                    indeg[s] = indeg[s].saturating_sub(1);
-                    if indeg[s] == 0 {
-                        ready.push(s as u32);
+        roots.extend(members.iter().copied().filter(|&v| !entry[v as usize]));
+        let mut post: Vec<u32> = Vec::with_capacity(members.len());
+        let mut stack: Vec<(u32, usize)> = Vec::new();
+        for root in roots {
+            if placed[root as usize] {
+                continue;
+            }
+            placed[root as usize] = true;
+            stack.push((root, 0));
+            while let Some(&mut (v, ref mut next)) = stack.last_mut() {
+                let edges = succs(v as usize);
+                if let Some(&s) = edges.get(*next) {
+                    *next += 1;
+                    if comp_of[s as usize] == ci as u32 && !placed[s as usize] {
+                        placed[s as usize] = true;
+                        stack.push((s, 0));
                     }
+                    continue;
                 }
+                stack.pop();
+                post.push(v);
             }
         }
-        loops.push((first, members.len() as u32));
+        order.extend(post.iter().rev());
+        loops.push((first as u32, members.len() as u32));
     }
     let ordered = order.iter().filter_map(|&i| ops.get(i as usize).copied()).collect();
     (ordered, loops)
@@ -1315,7 +1330,9 @@ fn tarjan<'a>(n: usize, succs: &impl Fn(usize) -> &'a [u32]) -> Vec<Vec<u32>> {
 // Built-in behaviour
 // -------------------------------------------------------------------------
 
-fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[bool; 128]) {
+/// Runs one built-in. Returns true if it wrote into its memory.
+fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[bool; 128]) -> bool {
+    let mut wrote = false;
     let input = |i: usize| {
         c.inputs
             .get(i)
@@ -1338,7 +1355,9 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
             n_out = 1;
         }
         ChipType::Pulse => {
+            let before = c.internal.get(1..3).map(<[u32]>::to_vec);
             outs[0] = process_pulse(&mut c.internal, a);
+            wrote = before != c.internal.get(1..3).map(<[u32]>::to_vec);
             n_out = 1;
         }
         ChipType::Button => {
@@ -1368,7 +1387,7 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
                     *o = a.slice((parts - 1 - i as u32) * w, w);
                 }
             }
-            return;
+            return false;
         }
         // Merges: input 0 is the most significant part.
         ChipType::Merge1To4
@@ -1402,10 +1421,12 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
                     for v in c.internal.iter_mut().take(MEMORY_SIZE) {
                         *v = 0;
                     }
+                    wrote = true;
                 } else if write.is_high()
                     && let Some(v) = c.internal.get_mut(addr)
                 {
                     *v = data.value(8);
+                    wrote = true;
                 }
             }
             outs[0] = PinState::from_value(c.internal.get(addr).copied().unwrap_or(0), 8);
@@ -1430,13 +1451,16 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
                     for v in c.internal.iter_mut().skip(DISPLAY_PIXELS).take(DISPLAY_PIXELS) {
                         *v = 0;
                     }
+                    wrote = true;
                 } else if write.is_high()
                     && let Some(v) = c.internal.get_mut(DISPLAY_PIXELS + addr)
                 {
                     *v = colour;
+                    wrote = true;
                 }
                 if refresh.is_high() {
                     c.internal.copy_within(DISPLAY_PIXELS..DISPLAY_PIXELS * 2, 0);
+                    wrote = true;
                 }
             }
             let shown = c.internal.get(addr).copied().unwrap_or(0);
@@ -1452,12 +1476,15 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
                     for v in c.internal.iter_mut().take(terminal::LAST_CLOCK) {
                         *v = 0;
                     }
+                    wrote = true;
                 } else {
                     if write.is_high() {
                         terminal_put(&mut c.internal, a.value(8) as u8);
+                        wrote = true;
                     }
                     if read.is_high() {
                         terminal_pop(&mut c.internal);
+                        wrote = true;
                     }
                 }
             }
@@ -1478,6 +1505,7 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
             *o = v;
         }
     }
+    wrote
 }
 
 fn process_pulse(internal: &mut [u32], input: PinState) -> PinState {

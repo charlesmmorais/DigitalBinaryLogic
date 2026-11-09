@@ -69,6 +69,8 @@ kept in `Documents`, not `%APPDATA%`, because Windows gives packaged apps
 | `dbl://examples/wide` | 4/8/16-bit gates, multiplexers, zero tests |
 | `dbl://examples/arithmetic` | Adders, incrementers, a subtractor |
 | `dbl://examples/storage` | Tested latches, flip-flop, registers and a counter |
+| `dbl://docs/b8` | Spec, build plan and programs of the B8 computer |
+| `dbl://examples/b8` | The B8 computer: ALU, control, processor, front panel |
 
 The prompt `design_chip(goal)` walks the model through the workflow:
 read the reference → list chips → write → check → test → save.

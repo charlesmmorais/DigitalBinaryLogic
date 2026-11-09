@@ -106,3 +106,10 @@ chip ZERO8
   x = 8-4BIT(X)
   Z = AND(ZERO4(x."OUT 1"), ZERO4(x."OUT 0"))
 end
+
+# 4-way 8-bit mux: Y = A, B, C or D for S1 S0 = 00, 01, 10, 11.
+chip MUX4_8
+  in  S1, S0, A:8, B:8, C:8, D:8
+  out Y:8
+  Y = MUX8(S1, MUX8(S0, A, B), MUX8(S0, C, D))
+end

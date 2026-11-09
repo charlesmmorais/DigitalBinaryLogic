@@ -47,7 +47,11 @@ opens a sample circuit, saves a screenshot and exits. Other development
 variables: `DBL_OPEN=<project folder>` with `DBL_CHIP=<name>` opens a chip,
 `DBL_SEARCH=<text>` fills the bottom-bar search, `DBL_SCREENSHOT_FRAME=<n>`
 delays the screenshot, `DBL_WINDOW=1280x800` sets the window size, and
-`DBL_DEMO_ROTATE` / `DBL_DEMO_PRESS` vary the demo.
+`DBL_DEMO_ROTATE` / `DBL_DEMO_PRESS` vary the demo. `DBL_CLOCK=<steps>` sets
+the clock speed, and `DBL_PANEL` runs panel actions on the opened chip before
+the window shows: `PIN=value` sets an input pin, a button's label presses it,
+`wait=n` runs `n` clock cycles. The picture of B8 below was made with
+`DBL_CHIP=B8 DBL_CLOCK=8 DBL_PANEL="reset examine DATA_SW=0x80 deposit … run wait=200"`.
 
 On Windows a running `.exe` cannot be overwritten: close the app (and restart
 the Claude app, which keeps `dbl-mcp` running), or rename the running `.exe`,
@@ -67,6 +71,23 @@ cargo run --release -p dbl-core --example throughput
 32 rings of 1001 NAND inverters (32 032 gates, all in feedback loops) run at
 about 64 µs per step (500 M gate evaluations per second), against 594 µs for
 the same circuit on the Digital Ternary Logic engine.
+
+Inside a feedback loop the operations are ordered depth-first from where
+signals enter it, so only true feedback (inside latches, around registers)
+waits for the next step. The B8 computer below settles within 8 steps of a
+clock edge:
+
+```bash
+cargo run --release -p dbl-core --example b8_speed
+```
+
+| B8 | |
+| --- | --- |
+| Netlist | 1 895 NANDs, 226 other built-ins, 2 462 nets |
+| Speed | about 225 000 steps/s on one core |
+| With `clock: 8 steps` | about 14 000 clock cycles/s, 4 700 instructions/s |
+
+(Measured on the development machine; numbers vary with the CPU.)
 
 Projects are stored in `Documents/DigitalBinaryLogic/Projects` (Windows) or
 `~/.local/share/DigitalBinaryLogic/Projects`; `DBL_PROJECTS_DIR` overrides it.
@@ -108,11 +129,26 @@ Full reference, written to be handed to an AI: [docs/DBL-FORMAT.md](docs/DBL-FOR
 | File | Chips |
 | --- | --- |
 | [`examples/gates.dbl`](examples/gates.dbl) | NOT, AND, OR, NOR, XOR, XNOR, AND3, OR3, MUX, DEMUX |
-| [`examples/wide.dbl`](examples/wide.dbl) | NOT/AND/OR/XOR on 4 and 8 bits, MUX4/8/16, ZERO4/8 |
+| [`examples/wide.dbl`](examples/wide.dbl) | NOT/AND/OR/XOR on 4 and 8 bits, MUX4/8/16, MUX4_8, ZERO4/8 |
 | [`examples/arithmetic.dbl`](examples/arithmetic.dbl) | HALF_ADD, FULL_ADD, ADD4/8/16, INC4/8/16, SUB8 |
 | [`examples/storage.dbl`](examples/storage.dbl) | SR_LATCH, D_LATCH, DFF, REG1/4/8/16, COUNTER16 |
+| [`examples/b8.dbl`](examples/b8.dbl) | DEC2, DEC4, HEX7, ALU8, CONTROL, ONESHOT, B8_CORE, B8_SYS, HEX2, B8 |
 
 Each file builds on the ones above it; import them in this order.
+
+## B8: an 8-bit computer from NAND gates
+
+B8 is a small accumulator machine with 256 bytes of memory and an
+Altair-like front panel: set the switches, DEPOSIT a program byte by byte,
+EXAMINE 0, RUN. Specification, build plan and programs:
+[docs/B8.md](docs/B8.md).
+
+![B8 after running the HELLO program keyed in from its panel](docs/b8-panel.png)
+
+Every chip was tested before the next used it: `verify_circuit` over all
+inputs for the combinational ones (the ALU over all 1 048 576), clocked test
+cases for the rest, and the whole computer against a reference model of the
+specification (`crates/dbl-core/tests/b8.rs`, `crates/dbl-mcp/tests/b8.rs`).
 
 ## MCP server
 

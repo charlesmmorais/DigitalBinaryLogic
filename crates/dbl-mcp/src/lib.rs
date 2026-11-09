@@ -803,6 +803,20 @@ fn example_storage() -> String {
     include_str!("../../../examples/storage.dbl").to_string()
 }
 
+/// The B8 computer, built on the other examples: decoders, ALU, control
+/// unit, processor, system and front panel.
+#[resource("dbl://examples/b8", mime_type = "text/plain")]
+fn example_b8() -> String {
+    include_str!("../../../examples/b8.dbl").to_string()
+}
+
+/// Specification of B8, a small 8-bit front-panel computer: instruction set,
+/// execution, panel, build plan and test programs.
+#[resource("dbl://docs/b8", mime_type = "text/markdown")]
+fn b8_spec() -> String {
+    include_str!("../../../docs/B8.md").to_string()
+}
+
 /// Guides the model through designing, verifying and saving a chip.
 ///
 /// # Arguments
@@ -829,7 +843,7 @@ pub fn builder(ws: Workspace) -> ServerBuilder {
             "Design binary logic circuits from NAND gates for the Digital Binary Logic simulator \
              (pins of 1, 4, 8 or 16 bits). Read dbl://docs/format first. Workflow: list_chips -> write .dbl -> \
              check_circuit -> truth_table / verify_circuit / test_circuit -> save_circuit. \
-             Ready-made chips: dbl://examples/gates, wide, arithmetic, storage.",
+             Ready-made chips: dbl://examples/gates, wide, arithmetic, storage. A worked computer: dbl://docs/b8 and dbl://examples/b8.",
         )
         .state(ws)
         .tool::<list_chips>()
@@ -847,6 +861,8 @@ pub fn builder(ws: Workspace) -> ServerBuilder {
         .resource::<example_wide>()
         .resource::<example_arithmetic>()
         .resource::<example_storage>()
+        .resource::<example_b8>()
+        .resource::<b8_spec>()
         .prompt::<design_chip>()
 }
 

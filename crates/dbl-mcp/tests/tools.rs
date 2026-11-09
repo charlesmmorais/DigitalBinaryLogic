@@ -79,6 +79,8 @@ async fn advertises_tools_resources_and_prompt() {
         "dbl://examples/wide",
         "dbl://examples/arithmetic",
         "dbl://examples/storage",
+        "dbl://examples/b8",
+        "dbl://docs/b8",
     ] {
         assert!(resources.iter().any(|r| r.uri == uri), "{uri}");
     }

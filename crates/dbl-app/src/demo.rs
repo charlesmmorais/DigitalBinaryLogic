@@ -122,8 +122,70 @@ pub fn open_from_env() -> Option<Session> {
     if let Ok(q) = std::env::var("DBL_SEARCH") {
         s.menus.set_search(&q);
     }
+    if let Some(c) = std::env::var("DBL_CLOCK").ok().and_then(|c| c.parse().ok()) {
+        s.runner.lock().sim.steps_per_clock_transition = c;
+    }
+    if let Ok(script) = std::env::var("DBL_PANEL") {
+        run_panel_script(&mut s, &script);
+    }
     s.canvas.fit_pending = true;
     Some(s)
+}
+
+/// Runs `DBL_PANEL`, a list of panel actions separated by spaces, on the
+/// open chip before the window shows:
+///
+/// - `PIN=value` sets an input pin (decimal or `0x` hex);
+/// - `label` presses the BUTTON with that label for two clock cycles, then
+///   releases it for two;
+/// - `wait=n` runs `n` clock cycles.
+///
+/// For example, keying a byte into the B8 computer:
+/// `DBL_PANEL="ADDR_SW=0 examine DATA_SW=0x80 deposit run wait=200"`.
+fn run_panel_script(s: &mut Session, script: &str) {
+    let mut shared = s.runner.lock();
+    let cycle = u64::from(shared.sim.steps_per_clock_transition.max(1)) * 2;
+    let run = |sim: &mut dbl_core::Simulator, cycles: u64| {
+        for _ in 0..cycles * cycle {
+            sim.step();
+        }
+    };
+    for action in script.split_whitespace() {
+        if let Some((name, value)) = action.split_once('=') {
+            let v = value
+                .strip_prefix("0x")
+                .map_or_else(|| value.parse().ok(), |h| u32::from_str_radix(h, 16).ok())
+                .unwrap_or(0);
+            if name.eq_ignore_ascii_case("wait") {
+                run(&mut shared.sim, u64::from(v));
+            } else if let Some(p) = s
+                .editor
+                .chip
+                .input_pins
+                .iter()
+                .find(|p| p.name.eq_ignore_ascii_case(name))
+            {
+                let state = PinState::from_value(v, p.bit_count.get());
+                s.inputs.insert(p.id, state);
+                shared.sim.set_dev_input(p.id, state);
+            }
+        } else if let Some(b) = s
+            .editor
+            .chip
+            .sub_chips
+            .iter()
+            .find(|c| c.label.eq_ignore_ascii_case(action))
+        {
+            let id = b.id;
+            shared.sim.sync();
+            if let Some(r) = shared.sim.child(shared.sim.root(), id) {
+                shared.sim.set_button(r, true);
+                run(&mut shared.sim, 2);
+                shared.sim.set_button(r, false);
+                run(&mut shared.sim, 2);
+            }
+        }
+    }
 }
 
 /// Builds the demo session.

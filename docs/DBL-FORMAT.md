@@ -166,6 +166,11 @@ conflicts resolve at random to OR or AND of the drivers each step.
   latches, the master open while `CLK` is 0, the slave while it is 1) takes
   its input when `CLK` rises. [`examples/storage.dbl`](../examples/storage.dbl)
   has tested latches, flip-flops and registers.
+- **Memories next to registers:** the simulator has no gate delays, so a RAM
+  (or display, or terminal) clocked by the same edge as the registers may
+  see their new values. Clock memories with `NOT(CLK)`: they then write in
+  the middle of the cycle, once the registers have settled.
+  [`examples/b8.dbl`](../examples/b8.dbl) does this.
 - To test a clocked chip, call `test_circuit` with `clock` set to its clock
   input: each case is then one full cycle (0, then 1, then back to 0), with
   the inputs applied while the clock is 0.

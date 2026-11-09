@@ -8,7 +8,7 @@ use dbl_core::sim::Simulator;
 use dbl_core::{ChipDescription, ChipLibrary};
 
 /// Example files, in dependency order.
-pub const FILES: [&str; 4] = ["gates", "wide", "arithmetic", "storage"];
+pub const FILES: [&str; 5] = ["gates", "wide", "arithmetic", "storage", "b8"];
 
 fn library() -> ChipLibrary {
     let mut lib = ChipLibrary::with_builtins();
