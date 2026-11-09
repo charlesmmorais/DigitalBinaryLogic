@@ -381,7 +381,7 @@ impl DblApp {
                             .color(Color32::WHITE),
                     );
                     ui.label(
-                        RichText::new("balanced ternary  \u{2212}1 \u{b7} 0 \u{b7} +1")
+                        RichText::new("everything from NAND")
                             .size(18.0)
                             .color(theme::bit(dbl_core::PinColour::Red, Some(true))),
                     );
@@ -443,8 +443,8 @@ impl DblApp {
                     if self.menu.show_about {
                         ui.add_space(10.0);
                         ui.label(
-                            "A balanced-ternary port of Sebastian Lague's Digital Logic Sim (MIT).\n\
-                             Build everything from MIN, MAX, NEG, PTI and NTI.",
+                            "The binary sibling of Digital Ternary Logic, after Sebastian Lague's\n\
+                             Digital Logic Sim (MIT). Build everything from NAND.",
                         );
                     }
                     ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
