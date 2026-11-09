@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/dbl-core", "crates/dbl-cli", "crates/dbl-mcp"]
+members = ["crates/dbl-core", "crates/dbl-cli", "crates/dbl-mcp", "crates/dbl-app"]
 
 [workspace.package]
 version = "0.1.0"

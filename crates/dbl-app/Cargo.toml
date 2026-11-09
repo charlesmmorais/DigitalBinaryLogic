@@ -1,0 +1,20 @@
+[package]
+name = "dbl-app"
+description = "Digital Binary Logic: editor and simulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "digital-binary-logic"
+path = "src/main.rs"
+
+[dependencies]
+dbl-core.workspace = true
+eframe = "0.37"
+egui = "0.37"
+rfd = "0.17.2"
+serde_json.workspace = true
+
+[lints]
+workspace = true

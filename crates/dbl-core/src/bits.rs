@@ -66,6 +66,25 @@ impl PinState {
         index < MAX_BITS && (self.0 >> index) & 1 == 1
     }
 
+    /// Bit `index`: `None` when disconnected, else whether it is 1.
+    pub const fn level(self, index: u32) -> Option<bool> {
+        if index >= MAX_BITS || (self.floating() >> index) & 1 == 1 {
+            None
+        } else {
+            Some(self.bit(index))
+        }
+    }
+
+    /// Bit `index` set to `high` (and connected).
+    pub const fn with_bit(self, index: u32, high: bool) -> PinState {
+        if index >= MAX_BITS {
+            return self;
+        }
+        let m = 1u16 << index;
+        let bits = if high { self.bits() | m } else { self.bits() & !m };
+        PinState::from_parts(bits, self.floating() & !m)
+    }
+
     /// Bit 0 is 1. Enables, writes, resets and clocks act on this.
     pub const fn is_high(self) -> bool {
         self.0 & 1 == 1

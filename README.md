@@ -10,6 +10,49 @@ as an Altair 8800, gate by gate.
 
 Pins are 1, 4, 8 or 16 bits wide. A 16-bit pin addresses 64 KiB.
 
+## Run
+
+```bash
+cargo run --release -p dbl-app
+```
+
+## Controls
+
+| Action | How |
+| --- | --- |
+| Place a chip | click it in the bottom bar, then click the canvas (Shift keeps placing) |
+| Find a chip | type part of its name in the bottom bar's search field, then click it or press Enter |
+| Tidy the bottom bar | MENU → Organize Bottom Bar: imported chips are grouped by their `.dbl` file |
+| Wire | click a pin, click to add bends, click the target pin (Shift: straight) |
+| Branch a wire | click an existing wire |
+| Toggle an input | click it; on a multi-bit pin, click the bit (most significant top left) |
+| Press a BUTTON | hold the mouse on its face (drag its border to move it) |
+| Type into a TERMINAL | click its screen, then type (Enter sends CR); Esc or a click elsewhere stops |
+| Select / move | click or drag a box; drag to move (Ctrl snaps to the grid) |
+| Delete | Delete / Backspace, or right-click → Delete |
+| Undo / redo | Ctrl+Z / Ctrl+Y |
+| Duplicate | Ctrl+D |
+| Rotate | R (clockwise), Shift+R (counter-clockwise): the selection, or the chip being placed |
+| Pin value | right-click a pin → unsigned, signed, hex or binary |
+| Pin colour | right-click a pin → Colour; a chip's outputs: right-click it → Output colour |
+| ROM contents | right-click a ROM → Edit contents (hex) |
+| Import a `.dbl` file | MENU → Import .dbl… (copies it into `Circuits/` and imports it) |
+| Export a chip as text | MENU → Export Chip as .dbl |
+| Save chip | Ctrl+S |
+| Pan / zoom | middle or right drag / mouse wheel |
+| Menu | Esc or the MENU button |
+
+Development self-check: `DBL_DEMO=1 DBL_SCREENSHOT=shot.bmp cargo run -p dbl-app`
+opens a sample circuit, saves a screenshot and exits. Other development
+variables: `DBL_OPEN=<project folder>` with `DBL_CHIP=<name>` opens a chip,
+`DBL_SEARCH=<text>` fills the bottom-bar search, `DBL_SCREENSHOT_FRAME=<n>`
+delays the screenshot, `DBL_WINDOW=1280x800` sets the window size, and
+`DBL_DEMO_ROTATE` / `DBL_DEMO_PRESS` vary the demo.
+
+On Windows a running `.exe` cannot be overwritten: close the app (and restart
+the Claude app, which keeps `dbl-mcp` running), or rename the running `.exe`,
+before `cargo build --release`.
+
 ## Engine
 
 `crates/dbl-core` compiles a chip hierarchy into a flat netlist of NAND gates
