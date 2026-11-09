@@ -28,6 +28,38 @@ the same circuit on the Digital Ternary Logic engine.
 Projects are stored in `Documents/DigitalBinaryLogic/Projects` (Windows) or
 `~/.local/share/DigitalBinaryLogic/Projects`; `DBL_PROJECTS_DIR` overrides it.
 
+## Circuits as text (`.dbl`)
+
+Chips can also be written as text, by hand or by an AI model:
+
+```text
+chip XOR
+  in  A, B
+  out OUT
+  n = NAND(A, B)
+  OUT = NAND(NAND(A, n), NAND(B, n))
+end
+```
+
+The `dbl` command-line tool checks and simulates them without the app:
+
+| Command | Does |
+| --- | --- |
+| `dbl check <file.dbl>` | validate files; print each chip's pins |
+| `dbl table <file.dbl> [CHIP]` | truth table |
+| `dbl verify <file.dbl> CHIP 'RULE'` | check a rule for every input combination |
+| `dbl chips -p <project>` | chips you can use, with their pins |
+| `dbl import <file.dbl> -p <project>` | save the chips into a project |
+| `dbl export CHIP -p <project>` | a project chip as `.dbl` text |
+| `dbl new <project>`, `dbl projects` | create and list projects |
+| `dbl organize -p <project>` | group the bottom bar by `.dbl` file |
+
+```bash
+cargo run -p dbl-cli -- verify examples/gates.dbl MUX "OUT == select(SEL, B, A)"
+```
+
+Full reference, written to be handed to an AI: [docs/DBL-FORMAT.md](docs/DBL-FORMAT.md).
+
 ## Built-in chips
 
 | Group | Chips |
