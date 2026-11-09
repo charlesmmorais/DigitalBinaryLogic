@@ -8,15 +8,21 @@
 //! - [`library`]: looking chips up by name.
 //! - [`sim`]: the simulator (chips compiled to a flat netlist).
 //! - [`project`]: projects on disk.
+//! - [`netlist`]: the `.dbl` text format.
+//! - [`analysis`]: truth tables and test runs.
+//! - [`verify`]: checking a chip against a rule for every input.
 #![warn(missing_docs)]
 
+pub mod analysis;
 pub mod bits;
 pub mod builtins;
 pub mod chip_type;
 pub mod description;
 pub mod library;
+pub mod netlist;
 pub mod project;
 pub mod sim;
+pub mod verify;
 
 pub use bits::PinState;
 pub use chip_type::ChipType;

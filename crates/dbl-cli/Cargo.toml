@@ -1,0 +1,16 @@
+[package]
+name = "dbl-cli"
+description = "Command-line tools for Digital Binary Logic: check, simulate and import .dbl circuits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dbl"
+path = "src/main.rs"
+
+[dependencies]
+dbl-core.workspace = true
+
+[lints]
+workspace = true

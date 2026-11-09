@@ -320,6 +320,47 @@ impl Project {
         }
     }
 
+    /// Regroups the bottom bar by the `.dbl` files in the project's
+    /// `Circuits/` folder: a file with several chips becomes a group named
+    /// after it, single chips go to `CIRCUITS`. Returns the groups made.
+    pub fn organize_by_circuit_files(&mut self) -> io::Result<Vec<String>> {
+        let dir = self.dir.join("Circuits");
+        let mut files: Vec<PathBuf> = fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dbl")))
+            .collect();
+        files.sort();
+        let mut groups = Vec::new();
+        for f in files {
+            let Ok(src) = read_limited(&f) else { continue };
+            let Ok(names) = crate::netlist::chip_names(&src) else {
+                continue;
+            };
+            let names: Vec<String> = names
+                .into_iter()
+                .filter(|n| self.library.get(n).is_some_and(|c| c.chip_type == ChipType::Custom))
+                .collect();
+            let Some(stem) = f.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let group = match names.len() {
+                0 => continue,
+                1 => IMPORTED_COLLECTION,
+                _ => stem,
+            };
+            self.place_in_group(group, &names);
+            let group = group.to_uppercase();
+            if !groups.contains(&group) {
+                groups.push(group);
+            }
+        }
+        self.save_description()?;
+        Ok(groups)
+    }
+
     /// Deletes a player chip, removes it from every chip that used it and
     /// from the library lists.
     pub fn delete_chip(&mut self, name: &str) -> io::Result<()> {
