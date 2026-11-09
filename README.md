@@ -60,6 +60,28 @@ cargo run -p dbl-cli -- verify examples/gates.dbl MUX "OUT == select(SEL, B, A)"
 
 Full reference, written to be handed to an AI: [docs/DBL-FORMAT.md](docs/DBL-FORMAT.md).
 
+## Example library
+
+| File | Chips |
+| --- | --- |
+| [`examples/gates.dbl`](examples/gates.dbl) | NOT, AND, OR, NOR, XOR, XNOR, AND3, OR3, MUX, DEMUX |
+| [`examples/wide.dbl`](examples/wide.dbl) | NOT/AND/OR/XOR on 4 and 8 bits, MUX4/8/16, ZERO4/8 |
+| [`examples/arithmetic.dbl`](examples/arithmetic.dbl) | HALF_ADD, FULL_ADD, ADD4/8/16, INC4/8/16, SUB8 |
+| [`examples/storage.dbl`](examples/storage.dbl) | SR_LATCH, D_LATCH, DFF, REG1/4/8/16, COUNTER16 |
+
+Each file builds on the ones above it; import them in this order.
+
+## MCP server
+
+`dbl-mcp` lets an AI model (Claude Code, Claude Desktop or any MCP client)
+design circuits, check them, run truth tables, rules and test cases, and save
+them into a project. See [docs/MCP.md](docs/MCP.md) for setup.
+
+```bash
+cargo build --release -p dbl-mcp
+claude mcp add -s user digital-binary-logic -- <path>/target/release/dbl-mcp --project MyProject
+```
+
 ## Built-in chips
 
 | Group | Chips |

@@ -1,0 +1,25 @@
+[package]
+name = "dbl-mcp"
+description = "MCP server that lets AI models design, test and save Digital Binary Logic circuits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dbl-mcp"
+path = "src/main.rs"
+
+[dependencies]
+dbl-core.workspace = true
+flymcprust = { version = "0.1.1", features = ["stdio", "logging"] }
+schemars = "1"
+serde = { workspace = true, features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tracing = "0.1"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+flymcprust = { version = "0.1.1", features = ["test-client"] }
+serde_json.workspace = true
