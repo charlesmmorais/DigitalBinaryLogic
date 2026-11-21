@@ -734,10 +734,12 @@ const fn has_behaviour(t: ChipType) -> bool {
             | ChipType::In1Bit
             | ChipType::In4Bit
             | ChipType::In8Bit
+            | ChipType::In12Bit
             | ChipType::In16Bit
             | ChipType::Out1Bit
             | ChipType::Out4Bit
             | ChipType::Out8Bit
+            | ChipType::Out12Bit
             | ChipType::Out16Bit
     ) && !t.is_bus()
 }
@@ -1346,7 +1348,11 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
     let mut n_out = 0;
     let t = c.chip_type;
     match t {
-        ChipType::TriState1 | ChipType::TriState4 | ChipType::TriState8 | ChipType::TriState16 => {
+        ChipType::TriState1
+        | ChipType::TriState4
+        | ChipType::TriState8
+        | ChipType::TriState12
+        | ChipType::TriState16 => {
             outs[0] = if b.is_high() { a } else { PinState::DISCONNECTED };
             n_out = 1;
         }
@@ -1374,17 +1380,17 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
         | ChipType::Split8To1
         | ChipType::Split8To4
         | ChipType::Split16To4
-        | ChipType::Split16To8 => {
-            let (parts, w) = match t {
-                ChipType::Split4To1 => (4, 1),
-                ChipType::Split8To1 => (8, 1),
-                ChipType::Split8To4 => (2, 4),
-                ChipType::Split16To4 => (4, 4),
-                _ => (2, 8),
-            };
-            for (i, &net) in c.outputs.iter().enumerate().take(parts as usize) {
+        | ChipType::Split16To8
+        | ChipType::Split12To1
+        | ChipType::Split12To4
+        | ChipType::Split12To8
+        | ChipType::Split16To12 => {
+            let widths = part_widths(t);
+            let mut shift: u32 = widths.iter().sum();
+            for (&w, &net) in widths.iter().zip(&c.outputs) {
+                shift -= w;
                 if let Some(o) = nets.get_mut(net as usize) {
-                    *o = a.slice((parts - 1 - i as u32) * w, w);
+                    *o = a.slice(shift, w);
                 }
             }
             return false;
@@ -1394,19 +1400,18 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
         | ChipType::Merge1To8
         | ChipType::Merge4To8
         | ChipType::Merge4To16
-        | ChipType::Merge8To16 => {
-            let (parts, w) = match t {
-                ChipType::Merge1To4 => (4u32, 1u32),
-                ChipType::Merge1To8 => (8, 1),
-                ChipType::Merge4To8 => (2, 4),
-                ChipType::Merge4To16 => (4, 4),
-                _ => (2, 8),
-            };
+        | ChipType::Merge8To16
+        | ChipType::Merge1To12
+        | ChipType::Merge4To12
+        | ChipType::Merge8To12
+        | ChipType::Merge12To16 => {
+            let widths = part_widths(t);
+            let mut shift: u32 = widths.iter().sum();
             let mut bits = 0u16;
             let mut floating = 0u16;
-            for i in 0..parts {
-                let part = input(i as usize).masked(w);
-                let shift = (parts - 1 - i) * w;
+            for (i, &w) in widths.iter().enumerate() {
+                shift -= w;
+                let part = input(i).masked(w);
                 bits |= part.bits() << shift;
                 floating |= part.floating() << shift;
             }
@@ -1506,6 +1511,23 @@ fn process_comp(c: &mut Comp, nets: &mut [PinState], clock: bool, keys_held: &[b
         }
     }
     wrote
+}
+
+/// Widths of the parts a split produces or a merge takes, most significant
+/// first.
+const fn part_widths(t: ChipType) -> &'static [u32] {
+    match t {
+        ChipType::Split4To1 | ChipType::Merge1To4 => &[1; 4],
+        ChipType::Split8To1 | ChipType::Merge1To8 => &[1; 8],
+        ChipType::Split12To1 | ChipType::Merge1To12 => &[1; 12],
+        ChipType::Split8To4 | ChipType::Merge4To8 => &[4; 2],
+        ChipType::Split12To4 | ChipType::Merge4To12 => &[4; 3],
+        ChipType::Split16To4 | ChipType::Merge4To16 => &[4; 4],
+        ChipType::Split16To8 | ChipType::Merge8To16 => &[8; 2],
+        ChipType::Split12To8 | ChipType::Merge8To12 => &[4, 8],
+        ChipType::Split16To12 | ChipType::Merge12To16 => &[4, 12],
+        _ => &[],
+    }
 }
 
 fn process_pulse(internal: &mut [u32], input: PinState) -> PinState {

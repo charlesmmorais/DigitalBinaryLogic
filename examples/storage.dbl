@@ -77,3 +77,21 @@ chip COUNTER16
   q = REG16(next, 1, RESET, CLK)
   Q = q
 end
+
+chip REG12
+  in  D:12, LOAD, RESET, CLK
+  out Q:12
+  d = 12-4BIT(D)
+  Q = 4-12BIT(REG4(d."OUT 2", LOAD, RESET, CLK), REG4(d."OUT 1", LOAD, RESET, CLK),
+              REG4(d."OUT 0", LOAD, RESET, CLK))
+end
+
+# 12-bit counter (a program counter for 4 KiB): as COUNTER16.
+chip COUNTER12
+  in  D:12, LOAD, INC, RESET, CLK
+  out Q:12
+  inc = INC12(q, INC)
+  next = MUX12(LOAD, inc.Y, D)
+  q = REG12(next, 1, RESET, CLK)
+  Q = q
+end

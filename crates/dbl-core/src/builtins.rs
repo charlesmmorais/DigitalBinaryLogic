@@ -53,6 +53,7 @@ pub fn pin_height(count: BitCount) -> f32 {
         BitCount::B1 => PIN_RADIUS * 2.0,
         BitCount::B4 => 0.3,
         BitCount::B8 => 0.43,
+        BitCount::B12 => 0.52,
         BitCount::B16 => 0.6,
     }
 }
@@ -63,6 +64,7 @@ pub const fn pin_grid_height(count: BitCount) -> u32 {
         BitCount::B1 => 2,
         BitCount::B4 => 3,
         BitCount::B8 => 4,
+        BitCount::B12 => 5,
         BitCount::B16 => 6,
     }
 }
@@ -157,6 +159,23 @@ fn convert(t: ChipType, input: BitCount, output: BitCount, num_in: usize, num_ou
     let mut c = chip(t, Vec2::new(GRID * 9.0, h), DARK, inputs, outputs);
     c.name_location = NameDisplayLocation::Centre;
     c
+}
+
+/// A merge or split whose pins have different widths: `inputs` and
+/// `outputs` are `(name, width)`, most significant first.
+fn convert_mixed(t: ChipType, inputs: &[(&str, BitCount)], outputs: &[(&str, BitCount)]) -> ChipDescription {
+    let ins: Vec<_> = inputs
+        .iter()
+        .enumerate()
+        .map(|(i, (n, w))| pin(n, i as i32, *w))
+        .collect();
+    let outs: Vec<_> = outputs
+        .iter()
+        .enumerate()
+        .map(|(i, (n, w))| pin(n, (inputs.len() + i) as i32, *w))
+        .collect();
+    let h = height_for(&ins, &outs);
+    chip(t, Vec2::new(GRID * 9.0, h), DARK, ins, outs)
 }
 
 /// Description of an input or output dev pin chip.
@@ -272,6 +291,8 @@ pub fn all() -> Vec<ChipDescription> {
         ChipType::Out4Bit,
         ChipType::In8Bit,
         ChipType::Out8Bit,
+        ChipType::In12Bit,
+        ChipType::Out12Bit,
         ChipType::In16Bit,
         ChipType::Out16Bit,
     ] {
@@ -310,6 +331,7 @@ pub fn all() -> Vec<ChipDescription> {
         (ChipType::TriState1, BitCount::B1),
         (ChipType::TriState4, BitCount::B4),
         (ChipType::TriState8, BitCount::B8),
+        (ChipType::TriState12, BitCount::B12),
         (ChipType::TriState16, BitCount::B16),
     ] {
         let inputs = vec![pin("IN", 0, w), p1("ENABLE", 1)];
@@ -381,6 +403,31 @@ pub fn all() -> Vec<ChipDescription> {
     v.push(convert(ChipType::Merge4To8, BitCount::B4, BitCount::B8, 2, 1));
     v.push(convert(ChipType::Merge4To16, BitCount::B4, BitCount::B16, 4, 1));
     v.push(convert(ChipType::Merge8To16, BitCount::B8, BitCount::B16, 2, 1));
+    v.push(convert(ChipType::Split12To1, BitCount::B12, BitCount::B1, 1, 12));
+    v.push(convert(ChipType::Split12To4, BitCount::B12, BitCount::B4, 1, 3));
+    v.push(convert(ChipType::Merge1To12, BitCount::B1, BitCount::B12, 12, 1));
+    v.push(convert(ChipType::Merge4To12, BitCount::B4, BitCount::B12, 3, 1));
+    let (b4, b8, b12, b16) = (BitCount::B4, BitCount::B8, BitCount::B12, BitCount::B16);
+    v.push(convert_mixed(
+        ChipType::Split12To8,
+        &[("IN", b12)],
+        &[("OUT 1", b4), ("OUT 0", b8)],
+    ));
+    v.push(convert_mixed(
+        ChipType::Merge8To12,
+        &[("IN 1", b4), ("IN 0", b8)],
+        &[("OUT", b12)],
+    ));
+    v.push(convert_mixed(
+        ChipType::Split16To12,
+        &[("IN", b16)],
+        &[("OUT 1", b4), ("OUT 0", b12)],
+    ));
+    v.push(convert_mixed(
+        ChipType::Merge12To16,
+        &[("IN 1", b4), ("IN 0", b12)],
+        &[("OUT", b16)],
+    ));
 
     // ---- Displays ----
     let seg_in: Vec<_> = ["A", "B", "C", "D", "E", "F", "G"]
@@ -417,6 +464,7 @@ pub fn all() -> Vec<ChipDescription> {
         (ChipType::Bus1Bit, ChipType::BusTerminus1Bit, BitCount::B1),
         (ChipType::Bus4Bit, ChipType::BusTerminus4Bit, BitCount::B4),
         (ChipType::Bus8Bit, ChipType::BusTerminus8Bit, BitCount::B8),
+        (ChipType::Bus12Bit, ChipType::BusTerminus12Bit, BitCount::B12),
         (ChipType::Bus16Bit, ChipType::BusTerminus16Bit, BitCount::B16),
     ] {
         v.push(bus(o, c));
@@ -471,6 +519,7 @@ pub fn default_collections() -> Vec<(&'static str, Vec<ChipType>)> {
                 ChipType::TriState1,
                 ChipType::TriState4,
                 ChipType::TriState8,
+                ChipType::TriState12,
                 ChipType::TriState16,
                 ChipType::Clock,
                 ChipType::Pulse,
@@ -482,10 +531,12 @@ pub fn default_collections() -> Vec<(&'static str, Vec<ChipType>)> {
                 ChipType::In1Bit,
                 ChipType::In4Bit,
                 ChipType::In8Bit,
+                ChipType::In12Bit,
                 ChipType::In16Bit,
                 ChipType::Out1Bit,
                 ChipType::Out4Bit,
                 ChipType::Out8Bit,
+                ChipType::Out12Bit,
                 ChipType::Out16Bit,
                 ChipType::Key,
                 ChipType::Button,
@@ -499,11 +550,19 @@ pub fn default_collections() -> Vec<(&'static str, Vec<ChipType>)> {
                 ChipType::Merge4To8,
                 ChipType::Merge4To16,
                 ChipType::Merge8To16,
+                ChipType::Merge1To12,
+                ChipType::Merge4To12,
+                ChipType::Merge8To12,
+                ChipType::Merge12To16,
                 ChipType::Split4To1,
                 ChipType::Split8To1,
                 ChipType::Split8To4,
                 ChipType::Split16To4,
                 ChipType::Split16To8,
+                ChipType::Split12To1,
+                ChipType::Split12To4,
+                ChipType::Split12To8,
+                ChipType::Split16To12,
             ],
         ),
         (
@@ -512,6 +571,7 @@ pub fn default_collections() -> Vec<(&'static str, Vec<ChipType>)> {
                 ChipType::Bus1Bit,
                 ChipType::Bus4Bit,
                 ChipType::Bus8Bit,
+                ChipType::Bus12Bit,
                 ChipType::Bus16Bit,
             ],
         ),

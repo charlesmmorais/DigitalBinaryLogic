@@ -186,6 +186,7 @@ fn wire_thickness(width: BitCount) -> f32 {
         BitCount::B1 => 0.025,
         BitCount::B4 => 0.035,
         BitCount::B8 => 0.045,
+        BitCount::B12 => 0.05,
         BitCount::B16 => 0.055,
     }
 }

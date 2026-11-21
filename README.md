@@ -8,7 +8,8 @@ Every wire carries bits, and the only logic gate is **NAND**. The aim is a
 platform for building real CPUs, microcontrollers and 8-bit computers such
 as an Altair 8800, gate by gate.
 
-Pins are 1, 4, 8 or 16 bits wide. A 16-bit pin addresses 64 KiB.
+Pins are 1, 4, 8, 12 or 16 bits wide. A 16-bit pin addresses 64 KiB; a 12-bit
+one, 4 KiB (a PDP-8, a program counter).
 
 ## Run
 
@@ -129,9 +130,9 @@ Full reference, written to be handed to an AI: [docs/DBL-FORMAT.md](docs/DBL-FOR
 | File | Chips |
 | --- | --- |
 | [`examples/gates.dbl`](examples/gates.dbl) | NOT, AND, OR, NOR, XOR, XNOR, AND3, OR3, MUX, DEMUX |
-| [`examples/wide.dbl`](examples/wide.dbl) | NOT/AND/OR/XOR on 4 and 8 bits, MUX4/8/16, MUX4_8, ZERO4/8 |
-| [`examples/arithmetic.dbl`](examples/arithmetic.dbl) | HALF_ADD, FULL_ADD, ADD4/8/16, INC4/8/16, SUB8 |
-| [`examples/storage.dbl`](examples/storage.dbl) | SR_LATCH, D_LATCH, DFF, REG1/4/8/16, COUNTER16 |
+| [`examples/wide.dbl`](examples/wide.dbl) | NOT/AND/OR/XOR on 4 and 8 bits, MUX4/8/12/16, MUX4_8, ZERO4/8 |
+| [`examples/arithmetic.dbl`](examples/arithmetic.dbl) | HALF_ADD, FULL_ADD, ADD4/8/16, INC4/8/12/16, SUB8 |
+| [`examples/storage.dbl`](examples/storage.dbl) | SR_LATCH, D_LATCH, DFF, REG1/4/8/12/16, COUNTER12, COUNTER16 |
 | [`examples/b8.dbl`](examples/b8.dbl) | DEC2, DEC4, HEX7, ALU8, CONTROL, ONESHOT, B8_CORE, B8_SYS, HEX2, B8 |
 
 Each file builds on the ones above it; import them in this order.
@@ -165,12 +166,12 @@ claude mcp add -s user digital-binary-logic -- <path>/target/release/dbl-mcp --p
 
 | Group | Chips |
 | --- | --- |
-| Basic | `NAND`, `3-STATE BUFFER` (1 bit), `3-STATE-4`, `3-STATE-8`, `3-STATE-16`, `CLOCK`, `PULSE` |
-| In/out | `IN-1/4/8/16`, `OUT-1/4/8/16`, `KEY`, `BUTTON` |
-| Merge/split | `1-4BIT`, `1-8BIT`, `4-8BIT`, `4-16BIT`, `8-16BIT`, `4-1BIT`, `8-1BIT`, `8-4BIT`, `16-4BIT`, `16-8BIT` |
+| Basic | `NAND`, `3-STATE BUFFER` (1 bit), `3-STATE-4`, `3-STATE-8`, `3-STATE-12`, `3-STATE-16`, `CLOCK`, `PULSE` |
+| In/out | `IN-1/4/8/12/16`, `OUT-1/4/8/12/16`, `KEY`, `BUTTON` |
+| Merge/split | `1-4BIT`, `1-8BIT`, `4-8BIT`, `4-16BIT`, `8-16BIT`, `4-1BIT`, `8-1BIT`, `8-4BIT`, `16-4BIT`, `16-8BIT`, and for 12 bits `1-12BIT`, `4-12BIT`, `8-12BIT`, `12-16BIT`, `12-1BIT`, `12-4BIT`, `12-8BIT`, `16-12BIT` |
 | Memory | `RAM-64K` (64 KiB, writes on the clock's rising edge), `ROM-64K`, `ROM 256×16` |
 | Display | `LED`, `7-SEGMENT`, `RGB DISPLAY` (64×64, 4 bits per channel), `TERMINAL` (40×16 text, with a key queue) |
-| Bus | `BUS-1/4/8/16` |
+| Bus | `BUS-1/4/8/12/16` |
 
 ## License
 

@@ -110,7 +110,7 @@ impl Workspace {
 pub struct PinInfo {
     /// Pin name, as used in `.dbl` (quote it if it has spaces).
     pub name: String,
-    /// Width in bits: 1, 4, 8 or 16.
+    /// Width in bits: 1, 4, 8, 12 or 16.
     pub width: u32,
 }
 
@@ -334,7 +334,7 @@ pub async fn truth_table(
 #[schemars(inline)]
 pub struct TestCase {
     /// Input values by pin name, as unsigned integers (1-bit pins: 0 or 1;
-    /// 8 bits: 0..=255; 16 bits: 0..=65535). Inputs not given keep their
+    /// 8 bits: 0..=255; 12 bits: 0..=4095; 16 bits: 0..=65535). Inputs not given keep their
     /// previous value (0 at the start).
     #[serde(default)]
     pub inputs: BTreeMap<String, u32>,
@@ -841,7 +841,7 @@ pub fn builder(ws: Workspace) -> ServerBuilder {
         .title("Digital Binary Logic")
         .instructions(
             "Design binary logic circuits from NAND gates for the Digital Binary Logic simulator \
-             (pins of 1, 4, 8 or 16 bits). Read dbl://docs/format first. Workflow: list_chips -> write .dbl -> \
+             (pins of 1, 4, 8, 12 or 16 bits). Read dbl://docs/format first. Workflow: list_chips -> write .dbl -> \
              check_circuit -> truth_table / verify_circuit / test_circuit -> save_circuit. \
              Ready-made chips: dbl://examples/gates, wide, arithmetic, storage. A worked computer: dbl://docs/b8 and dbl://examples/b8.",
         )

@@ -12,13 +12,14 @@ fix what they report.
 
 ## 1. Values
 
-Every wire carries **bits**. A pin carries 1, 4, 8 or 16 bits:
+Every wire carries **bits**. A pin carries 1, 4, 8, 12 or 16 bits:
 
 | Width | Values | Typical use |
 | --- | --- | --- |
 | 1 | 0, 1 | a control line |
 | 4 | 0 … 15 | a nibble, a hex digit |
 | 8 | 0 … 255 | a byte, a data bus |
+| 12 | 0 … 4095 | a 4 KiB address (a PDP-8 word), a program counter |
 | 16 | 0 … 65535 | an address (64 KiB) |
 
 In a multi-bit value, bit 0 is the least significant. Values are unsigned;
@@ -56,7 +57,7 @@ chip already in the project.
 # comment (also: // comment)
 chip NAME
   colour 4caf7a          # optional, 6 hex digits
-  in  A, B, DATA:8       # inputs; ":4" / ":8" / ":16" sets the width (default 1)
+  in  A, B, DATA:8       # inputs; ":4" / ":8" / ":12" / ":16" sets the width (default 1)
   out SUM, CARRY         # outputs
   ...statements...
 end
@@ -127,7 +128,7 @@ Numbers are decimal, hex (`0x3F`) or binary (`0b1010`); `_` may separate
 digits (`0b1010_0101`). A constant takes its width from where it goes: an
 input of a chip, an output, a `wire` target. Where nothing gives it a width
 (a named constant used in several places is fine: each use decides), write
-it: `0x3F:8`, `5:4`. The constants `0` and `1` alone are one bit.
+it: `0x3F:8`, `5:4`, `0x200:12`. The constants `0` and `1` alone are one bit.
 
 ```text
 OUT  = 0x3C                  # 8 bits if OUT is 8 bits
@@ -184,7 +185,7 @@ are 1 bit. Aliases in parentheses.
 | --- | --- | --- | --- |
 | `NAND` | `A`, `B` | `OUT` | the only gate |
 | `"3-STATE BUFFER"` (`TRISTATE`) | `IN`, `ENABLE` | `OUT` | passes IN when ENABLE = 1, else disconnected |
-| `3-STATE-4/8/16` (`TRISTATE4/8/16`) | `IN:n`, `ENABLE` | `OUT:n` | the same, n bits wide |
+| `3-STATE-4/8/12/16` (`TRISTATE4/8/12/16`) | `IN:n`, `ENABLE` | `OUT:n` | the same, n bits wide |
 | `CLOCK` | — | `CLK` | square wave (speed set in the app); 0 while stopped |
 | `PULSE` | `IN` | `PULSE` | 1 for `width` steps after IN rises to 1, else 0 |
 | `KEY` | — | `OUT` | 1 while the key is held |
@@ -197,11 +198,19 @@ are 1 bit. Aliases in parentheses.
 | `8-4BIT` | `IN:8` | `"OUT 1":4`, `"OUT 0":4` | split; `"OUT 1"` = high nibble |
 | `16-4BIT` | `IN:16` | `"OUT 3":4` … `"OUT 0":4` | split |
 | `16-8BIT` | `IN:16` | `"OUT 1":8`, `"OUT 0":8` | split; `"OUT 1"` = high byte |
+| `12-1BIT` | `IN:12` | `"OUT 11"` … `"OUT 0"` | split |
+| `12-4BIT` | `IN:12` | `"OUT 2":4` … `"OUT 0":4` | split; `"OUT 2"` = high nibble |
+| `12-8BIT` | `IN:12` | `"OUT 1":4`, `"OUT 0":8` | split: high nibble, low byte |
+| `16-12BIT` | `IN:16` | `"OUT 1":4`, `"OUT 0":12` | split: high nibble, low 12 bits |
 | `1-4BIT` | `"IN 3"` … `"IN 0"` | `OUT:4` | merge; first argument is the top bit |
 | `1-8BIT` | `"IN 7"` … `"IN 0"` | `OUT:8` | merge |
 | `4-8BIT` | `"IN 1":4`, `"IN 0":4` | `OUT:8` | merge; first argument is the high nibble |
 | `4-16BIT` | `"IN 3":4` … `"IN 0":4` | `OUT:16` | merge |
 | `8-16BIT` | `"IN 1":8`, `"IN 0":8` | `OUT:16` | merge; first argument is the high byte |
+| `1-12BIT` | `"IN 11"` … `"IN 0"` | `OUT:12` | merge |
+| `4-12BIT` | `"IN 2":4` … `"IN 0":4` | `OUT:12` | merge; first argument is the high nibble |
+| `8-12BIT` | `"IN 1":4`, `"IN 0":8` | `OUT:12` | merge: high nibble, low byte |
+| `12-16BIT` | `"IN 1":4`, `"IN 0":12` | `OUT:16` | merge: e.g. `12-16BIT(0, PC)` puts a 12-bit address on a 16-bit bus |
 | `LED` | `IN` | — | lit at 1 |
 | `7-SEGMENT` (`SEG7`) | `A` … `G` | — | segments a–g, lit at 1 |
 | `"RGB DISPLAY"` (`RGB_DISPLAY`) | `ADDRESS:16`, `RED:4`, `GREEN:4`, `BLUE:4`, `RESET`, `WRITE`, `REFRESH`, `CLOCK` | `"R OUT":4`, `"G OUT":4`, `"B OUT":4` | 64×64 pixels |
@@ -324,12 +333,12 @@ stmt      = ("in" | "out") port { "," port }
           | "wire" expr "->" signal
           | NAME "=" expr [ options ]
           | call [ options ] ;
-port      = NAME [ ":" ("1" | "4" | "8" | "16") ] ;
+port      = NAME [ ":" ("1" | "4" | "8" | "12" | "16") ] ;
 expr      = call | signal | constant ;
 call      = CHIPNAME "(" [ arg { "," arg } ] ")" ;
 arg       = [ NAME "=" ] ( expr | "_" ) ;
 signal    = NAME [ "." ( NAME | INDEX ) ] ;
-constant  = NUMBER [ ":" ("1" | "4" | "8" | "16") ] ;
+constant  = NUMBER [ ":" ("1" | "4" | "8" | "12" | "16") ] ;
 NUMBER    = decimal | "0x" hex | "0b" binary ;
 options   = "with" option { "," option } ;
 option    = NAME "=" ( NAME | INTEGER | "[" [ INTEGER { "," INTEGER } ] "]" ) ;

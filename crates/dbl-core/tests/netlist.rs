@@ -231,7 +231,10 @@ fn helpful_errors() {
         ("chip A\n in X\n out Y\n Y = NOT(X)\n", "has no 'end'"),
         ("chip NAND\n in X\n out Y\n Y = X\nend\n", "built-in"),
         ("chip A\n in X\n out Y\n Y = A(X)\nend\n", "cannot contain itself"),
-        ("chip A\n in X:3\n out Y\n Y = X\nend\n", "width must be 1, 4, 8 or 16"),
+        (
+            "chip A\n in X:3\n out Y\n Y = X\nend\n",
+            "width must be 1, 4, 8, 12 or 16",
+        ),
         ("chip A\n out Y:4\n Y = 16\nend\n", "does not fit in 4 bit"),
         ("chip A\n out Y:8\n wire 300 -> Y\nend\n", "does not fit in 8"),
     ];
@@ -303,4 +306,23 @@ fn recompiling_a_chip_keeps_its_pin_ids() {
         assert_eq!(r.outputs[0].value(1), u32::from(a & b == 0));
         assert_eq!(r.outputs[1].value(1), a & b);
     }
+}
+
+#[test]
+fn twelve_bit_pins_and_constants() {
+    let src = "chip PAGE\n in PC:12\n out ADDR:16, K:12\n ADDR = 12-16BIT(0, PC)\n K = 0xABC\nend\n";
+    let lib = library_with(src);
+    let chip = lib.get("PAGE").expect("chip");
+    let mut sim = Simulator::build(chip, &lib, 1).expect("sim");
+    let (out, _) = evaluate(&mut sim, chip, &[0xFED]);
+    assert_eq!(out[0].value(16), 0x0FED);
+    assert_eq!(out[1].value(12), 0xABC);
+    let text = to_text(chip, &lib);
+    assert!(text.contains("in  PC:12"), "{text}");
+    assert!(text.contains("K = 0xABC"), "{text}");
+    assert!(
+        errors("chip A\n in X:12\n out Y:8\n Y = X\nend\n")
+            .iter()
+            .any(|m| m.contains("width mismatch"))
+    );
 }

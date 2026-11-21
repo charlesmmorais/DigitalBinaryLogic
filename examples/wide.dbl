@@ -113,3 +113,13 @@ chip MUX4_8
   out Y:8
   Y = MUX8(S1, MUX8(S0, A, B), MUX8(S0, C, D))
 end
+
+# Y = A when SEL is 0, B when SEL is 1, on 12 bits.
+chip MUX12
+  in  SEL, A:12, B:12
+  out Y:12
+  a = 12-4BIT(A)
+  b = 12-4BIT(B)
+  Y = 4-12BIT(MUX4(SEL, a."OUT 2", b."OUT 2"), MUX4(SEL, a."OUT 1", b."OUT 1"),
+              MUX4(SEL, a."OUT 0", b."OUT 0"))
+end

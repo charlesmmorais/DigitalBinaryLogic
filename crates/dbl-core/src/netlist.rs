@@ -506,8 +506,8 @@ impl Parser {
                 .parse::<u8>()
                 .ok()
                 .and_then(|v| BitCount::try_from(v).ok())
-                .ok_or_else(|| err(line, format!("width must be 1, 4, 8 or 16 bits, not {w}"))),
-            _ => Err(err(line, "expected a width (1, 4, 8 or 16) after ':'")),
+                .ok_or_else(|| err(line, format!("width must be 1, 4, 8, 12 or 16 bits, not {w}"))),
+            _ => Err(err(line, "expected a width (1, 4, 8, 12 or 16) after ':'")),
         }
     }
 
@@ -693,6 +693,7 @@ pub fn lookup_chip<'a>(lib: &'a ChipLibrary, name: &str) -> Option<&'a ChipDescr
         "TRISTATE" | "TRISTATE1" | "TRI" | "BUFFER" => ChipType::TriState1.name(),
         "TRISTATE4" => ChipType::TriState4.name(),
         "TRISTATE8" => ChipType::TriState8.name(),
+        "TRISTATE12" => ChipType::TriState12.name(),
         "TRISTATE16" => ChipType::TriState16.name(),
         "RAM" => ChipType::Ram64K.name(),
         "ROM" => ChipType::Rom64K.name(),
@@ -842,6 +843,13 @@ impl Ctx<'_> {
                         };
                         let id = self.instance(merge.name(), line)?;
                         self.feed(id, &bits);
+                        id
+                    }
+                    BitCount::B12 => {
+                        let hi = self.constant(value >> 8, BitCount::B4, line)?;
+                        let lo = self.constant(value & 0xFF, BitCount::B8, line)?;
+                        let id = self.instance(ChipType::Merge8To12.name(), line)?;
+                        self.feed(id, &[hi, lo]);
                         id
                     }
                     BitCount::B16 => {
@@ -1558,6 +1566,22 @@ fn is_ident(s: &str) -> bool {
         )
 }
 
+/// True for the chips that put narrower pins together into a wider one.
+const fn is_merge(t: ChipType) -> bool {
+    matches!(
+        t,
+        ChipType::Merge1To4
+            | ChipType::Merge1To8
+            | ChipType::Merge4To8
+            | ChipType::Merge4To16
+            | ChipType::Merge8To16
+            | ChipType::Merge1To12
+            | ChipType::Merge4To12
+            | ChipType::Merge8To12
+            | ChipType::Merge12To16
+    )
+}
+
 /// A pin or signal name, quoted when it is not a plain identifier.
 pub fn quote_name(s: &str) -> String {
     if is_ident(s) {
@@ -1615,20 +1639,18 @@ impl<'a> Exporter<'a> {
                     continue;
                 }
                 let Some(d) = lib.get(&s.name) else { continue };
-                let parts = match d.chip_type {
-                    ChipType::Nand => 1,
-                    ChipType::Merge1To4 | ChipType::Merge1To8 => 1,
-                    ChipType::Merge8To16 => 8,
-                    _ => continue,
-                };
+                if d.chip_type != ChipType::Nand && !is_merge(d.chip_type) {
+                    continue;
+                }
+                // Each input must carry a constant of the input's width.
                 let mut inputs = Vec::new();
                 let mut known = true;
                 for p in &d.input_pins {
                     let drivers: Vec<&WireDescription> = drivers_of(PinAddress::new(s.id, p.id)).collect();
                     match drivers.as_slice() {
-                        [] if d.chip_type == ChipType::Nand => inputs.push(0),
+                        [] if d.chip_type == ChipType::Nand => inputs.push((0, 1)),
                         [w] => match values.get(&w.source_pin_address.owner) {
-                            Some(&(v, width)) if width == parts => inputs.push(v),
+                            Some(&(v, width)) if width == p.bit_count.get() => inputs.push((v, width)),
                             _ => known = false,
                         },
                         _ => known = false,
@@ -1638,11 +1660,13 @@ impl<'a> Exporter<'a> {
                     continue;
                 }
                 let value = if d.chip_type == ChipType::Nand {
-                    let all = inputs.iter().all(|&v| v == 1);
+                    let all = inputs.iter().all(|&(v, _)| v == 1);
                     (u32::from(!all), 1)
                 } else {
-                    let v = inputs.iter().fold(0u32, |acc, &b| (acc << parts) | b);
-                    (v, parts * inputs.len() as u32)
+                    // Merges take the most significant part first.
+                    inputs
+                        .iter()
+                        .fold((0u32, 0u32), |(acc, total), &(v, w)| ((acc << w) | v, total + w))
                 };
                 values.insert(s.id, value);
                 changed = true;

@@ -56,13 +56,15 @@ pub enum BitCount {
     B4 = 4,
     /// A byte.
     B8 = 8,
+    /// 12 bits (a 4 KiB address, as on the PDP-8).
+    B12 = 12,
     /// A 16-bit word (a 64 KiB address).
     B16 = 16,
 }
 
 impl BitCount {
     /// Every width, narrowest first.
-    pub const ALL: [BitCount; 4] = [BitCount::B1, BitCount::B4, BitCount::B8, BitCount::B16];
+    pub const ALL: [BitCount; 5] = [BitCount::B1, BitCount::B4, BitCount::B8, BitCount::B12, BitCount::B16];
 
     /// Width as a number.
     pub const fn get(self) -> u32 {
@@ -77,8 +79,9 @@ impl TryFrom<u8> for BitCount {
             1 => Ok(BitCount::B1),
             4 => Ok(BitCount::B4),
             8 => Ok(BitCount::B8),
+            12 => Ok(BitCount::B12),
             16 => Ok(BitCount::B16),
-            _ => Err(format!("unsupported bit count {v} (use 1, 4, 8 or 16)")),
+            _ => Err(format!("unsupported bit count {v} (use 1, 4, 8, 12 or 16)")),
         }
     }
 }

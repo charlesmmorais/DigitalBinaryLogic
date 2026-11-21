@@ -111,3 +111,38 @@ fn counter_counts_loads_and_wraps() {
     assert_eq!(b.cycle(), 0, "wraps");
     assert_eq!(b.set(2, 0).cycle(), 0, "holds");
 }
+
+#[test]
+fn twelve_bit_counter_counts_loads_and_wraps() {
+    let lib = library();
+    let mut b = Bench::new(&lib, "COUNTER12"); // D, LOAD, INC, RESET, CLK
+    assert_eq!(b.set(3, 1).cycle(), 0);
+    b.set(3, 0).set(2, 1);
+    for i in 1..=3 {
+        assert_eq!(b.cycle(), i);
+    }
+    assert_eq!(b.set(0, 0xFFF).set(1, 1).cycle(), 0xFFF, "load");
+    b.set(1, 0);
+    assert_eq!(b.cycle(), 0, "wraps at 4096");
+    assert_eq!(b.cycle(), 1);
+}
+
+#[test]
+fn twelve_bit_register_and_mux() {
+    let lib = library();
+    let mut b = Bench::new(&lib, "REG12"); // D, LOAD, RESET, CLK
+    assert_eq!(b.set(2, 1).cycle(), 0);
+    assert_eq!(b.set(2, 0).set(0, 0xA5C).set(1, 1).cycle(), 0xA5C);
+    assert_eq!(b.set(0, 0x123).set(1, 0).cycle(), 0xA5C, "holds");
+    let mux = lib.get("MUX12").expect("MUX12");
+    let mut sim = Simulator::build(mux, &lib, 1).expect("sim");
+    for (sel, a, bb) in [
+        (0, 0xFFF, 0x000),
+        (1, 0xFFF, 0x123),
+        (0, 0x800, 0x7FF),
+        (1, 0x001, 0xABC),
+    ] {
+        let (o, _) = evaluate(&mut sim, mux, &[sel, a, bb]);
+        assert_eq!(o[0].value(12), if sel == 1 { bb } else { a });
+    }
+}

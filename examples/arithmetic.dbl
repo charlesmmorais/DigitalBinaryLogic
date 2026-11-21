@@ -99,3 +99,15 @@ chip SUB8
   D = a.S
   BOUT = NOT(a.COUT)
 end
+
+# Y == wrap(X + INC, 12); C is the carry out (a 4 KiB program counter).
+chip INC12
+  in  X:12, INC
+  out Y:12, C
+  x = 12-4BIT(X)
+  lo = INC4(x."OUT 0", INC)
+  mid = INC4(x."OUT 1", lo.C)
+  hi = INC4(x."OUT 2", mid.C)
+  Y = 4-12BIT(hi.Y, mid.Y, lo.Y)
+  C = hi.C
+end

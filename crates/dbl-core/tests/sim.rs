@@ -598,3 +598,46 @@ fn same_seed_same_run() {
     };
     assert_eq!(run_once(5), run_once(5));
 }
+
+#[test]
+fn twelve_bit_split_and_merge() {
+    let lib = ChipLibrary::with_builtins();
+    let test = Chip::new("T")
+        .input("W", 0, BitCount::B16)
+        .output("LOW12", 1, BitCount::B12)
+        .output("TOP4", 2, BitCount::B4)
+        .output("BACK", 3, BitCount::B16)
+        .output("MID", 4, BitCount::B4)
+        .output("LOW8", 5, BitCount::B8)
+        .output("NIBBLES", 6, BitCount::B12)
+        .sub("16-12BIT", 10)
+        .sub("12-16BIT", 11)
+        .sub("12-4BIT", 12)
+        .sub("12-8BIT", 13)
+        .sub("4-12BIT", 14)
+        .wire((0, 0), (10, 0))
+        .wire((10, 2), (1, 0))
+        .wire((10, 1), (2, 0))
+        .wire((10, 1), (11, 0))
+        .wire((10, 2), (11, 1))
+        .wire((11, 2), (3, 0))
+        .wire((10, 2), (12, 0))
+        .wire((12, 2), (4, 0))
+        .wire((10, 2), (13, 0))
+        .wire((13, 2), (5, 0))
+        // Nibbles back together in reverse order.
+        .wire((12, 3), (14, 0))
+        .wire((12, 2), (14, 1))
+        .wire((12, 1), (14, 2))
+        .wire((14, 3), (6, 0))
+        .0;
+    let mut sim = Simulator::build(&test, &lib, 1).expect("builds");
+    sim.set_dev_input(0, PinState::from_value(0xABCD, 16));
+    sim.step();
+    assert_eq!(out(&sim, 1).value(12), 0xBCD);
+    assert_eq!(out(&sim, 2).value(4), 0xA);
+    assert_eq!(out(&sim, 3).value(16), 0xABCD);
+    assert_eq!(out(&sim, 4).value(4), 0xC);
+    assert_eq!(out(&sim, 5).value(8), 0xCD);
+    assert_eq!(out(&sim, 6).value(12), 0xDCB);
+}

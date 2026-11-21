@@ -21,6 +21,8 @@ pub enum ChipType {
     TriState4,
     /// 8-bit three-state buffer.
     TriState8,
+    /// 12-bit three-state buffer.
+    TriState12,
     /// 16-bit three-state buffer.
     TriState16,
     /// Square wave: low, then high, each for the project's steps per tick.
@@ -57,6 +59,14 @@ pub enum ChipType {
     Merge4To16,
     /// Two 8-bit pins into one 16-bit pin.
     Merge8To16,
+    /// Twelve 1-bit pins into one 12-bit pin.
+    Merge1To12,
+    /// Three 4-bit pins into one 12-bit pin.
+    Merge4To12,
+    /// A 4-bit and an 8-bit pin into one 12-bit pin.
+    Merge8To12,
+    /// A 4-bit and a 12-bit pin into one 16-bit pin.
+    Merge12To16,
     /// One 4-bit pin into four 1-bit pins.
     Split4To1,
     /// One 8-bit pin into eight 1-bit pins.
@@ -67,6 +77,14 @@ pub enum ChipType {
     Split16To4,
     /// One 16-bit pin into two 8-bit pins.
     Split16To8,
+    /// One 12-bit pin into twelve 1-bit pins.
+    Split12To1,
+    /// One 12-bit pin into three 4-bit pins.
+    Split12To4,
+    /// One 12-bit pin into a 4-bit and an 8-bit pin.
+    Split12To8,
+    /// One 16-bit pin into a 4-bit and a 12-bit pin.
+    Split16To12,
 
     // ---- In / out pins ----
     /// 1-bit input pin.
@@ -75,6 +93,8 @@ pub enum ChipType {
     In4Bit,
     /// 8-bit input pin.
     In8Bit,
+    /// 12-bit input pin.
+    In12Bit,
     /// 16-bit input pin.
     In16Bit,
     /// 1-bit output pin.
@@ -83,6 +103,8 @@ pub enum ChipType {
     Out4Bit,
     /// 8-bit output pin.
     Out8Bit,
+    /// 12-bit output pin.
+    Out12Bit,
     /// 16-bit output pin.
     Out16Bit,
     /// Keyboard key: 1 while held.
@@ -103,6 +125,10 @@ pub enum ChipType {
     Bus8Bit,
     /// 8-bit bus terminus.
     BusTerminus8Bit,
+    /// 12-bit bus origin.
+    Bus12Bit,
+    /// 12-bit bus terminus.
+    BusTerminus12Bit,
     /// 16-bit bus origin.
     Bus16Bit,
     /// 16-bit bus terminus.
@@ -118,6 +144,7 @@ impl ChipType {
             ChipType::TriState1 => "3-STATE BUFFER",
             ChipType::TriState4 => "3-STATE-4",
             ChipType::TriState8 => "3-STATE-8",
+            ChipType::TriState12 => "3-STATE-12",
             ChipType::TriState16 => "3-STATE-16",
             ChipType::Clock => "CLOCK",
             ChipType::Pulse => "PULSE",
@@ -133,18 +160,28 @@ impl ChipType {
             ChipType::Merge4To8 => "4-8BIT",
             ChipType::Merge4To16 => "4-16BIT",
             ChipType::Merge8To16 => "8-16BIT",
+            ChipType::Merge1To12 => "1-12BIT",
+            ChipType::Merge4To12 => "4-12BIT",
+            ChipType::Merge8To12 => "8-12BIT",
+            ChipType::Merge12To16 => "12-16BIT",
             ChipType::Split4To1 => "4-1BIT",
             ChipType::Split8To1 => "8-1BIT",
             ChipType::Split8To4 => "8-4BIT",
             ChipType::Split16To4 => "16-4BIT",
             ChipType::Split16To8 => "16-8BIT",
+            ChipType::Split12To1 => "12-1BIT",
+            ChipType::Split12To4 => "12-4BIT",
+            ChipType::Split12To8 => "12-8BIT",
+            ChipType::Split16To12 => "16-12BIT",
             ChipType::In1Bit => "IN-1",
             ChipType::In4Bit => "IN-4",
             ChipType::In8Bit => "IN-8",
+            ChipType::In12Bit => "IN-12",
             ChipType::In16Bit => "IN-16",
             ChipType::Out1Bit => "OUT-1",
             ChipType::Out4Bit => "OUT-4",
             ChipType::Out8Bit => "OUT-8",
+            ChipType::Out12Bit => "OUT-12",
             ChipType::Out16Bit => "OUT-16",
             ChipType::Key => "KEY",
             ChipType::Button => "BUTTON",
@@ -154,6 +191,8 @@ impl ChipType {
             ChipType::BusTerminus4Bit => "BUS-TERMINUS-4",
             ChipType::Bus8Bit => "BUS-8",
             ChipType::BusTerminus8Bit => "BUS-TERMINUS-8",
+            ChipType::Bus12Bit => "BUS-12",
+            ChipType::BusTerminus12Bit => "BUS-TERMINUS-12",
             ChipType::Bus16Bit => "BUS-16",
             ChipType::BusTerminus16Bit => "BUS-TERMINUS-16",
         }
@@ -163,7 +202,7 @@ impl ChipType {
     pub const fn is_bus_origin(self) -> bool {
         matches!(
             self,
-            ChipType::Bus1Bit | ChipType::Bus4Bit | ChipType::Bus8Bit | ChipType::Bus16Bit
+            ChipType::Bus1Bit | ChipType::Bus4Bit | ChipType::Bus8Bit | ChipType::Bus12Bit | ChipType::Bus16Bit
         )
     }
 
@@ -174,6 +213,7 @@ impl ChipType {
             ChipType::BusTerminus1Bit
                 | ChipType::BusTerminus4Bit
                 | ChipType::BusTerminus8Bit
+                | ChipType::BusTerminus12Bit
                 | ChipType::BusTerminus16Bit
         )
     }
@@ -189,10 +229,12 @@ impl ChipType {
             ChipType::Bus1Bit => ChipType::BusTerminus1Bit,
             ChipType::Bus4Bit => ChipType::BusTerminus4Bit,
             ChipType::Bus8Bit => ChipType::BusTerminus8Bit,
+            ChipType::Bus12Bit => ChipType::BusTerminus12Bit,
             ChipType::Bus16Bit => ChipType::BusTerminus16Bit,
             ChipType::BusTerminus1Bit => ChipType::Bus1Bit,
             ChipType::BusTerminus4Bit => ChipType::Bus4Bit,
             ChipType::BusTerminus8Bit => ChipType::Bus8Bit,
+            ChipType::BusTerminus12Bit => ChipType::Bus12Bit,
             ChipType::BusTerminus16Bit => ChipType::Bus16Bit,
             _ => return None,
         })
@@ -205,10 +247,12 @@ impl ChipType {
             ChipType::In1Bit => (true, 1),
             ChipType::In4Bit => (true, 4),
             ChipType::In8Bit => (true, 8),
+            ChipType::In12Bit => (true, 12),
             ChipType::In16Bit => (true, 16),
             ChipType::Out1Bit => (false, 1),
             ChipType::Out4Bit => (false, 4),
             ChipType::Out8Bit => (false, 8),
+            ChipType::Out12Bit => (false, 12),
             ChipType::Out16Bit => (false, 16),
             _ => return None,
         })
