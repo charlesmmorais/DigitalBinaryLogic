@@ -11,11 +11,32 @@ as an Altair 8800, gate by gate.
 Pins are 1, 4, 8, 12 or 16 bits wide. A 16-bit pin addresses 64 KiB; a 12-bit
 one, 4 KiB (a PDP-8, a program counter).
 
-## Run
+## Download
+
+Ready-to-run builds for Windows, Linux and macOS (Apple silicon) are on the
+[Releases](https://github.com/charlesmmorais/DigitalBinaryLogic/releases)
+page: the editor (`digital-binary-logic`), the command line (`dbl`) and the
+MCP server (`dbl-mcp`), with the docs and the example library.
+
+## Build and run
 
 ```bash
 cargo run --release -p dbl-app
 ```
+
+## Releasing
+
+Pushing a version tag builds every program for the three systems, runs the
+tests, and publishes a GitHub release with the archives and their checksums
+(`.github/workflows/release.yml`; the fixed part of the notes is
+`.github/release-notes.md`):
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Bump `version` in the workspace `Cargo.toml` first when the version changes.
 
 ## Controls
 
