@@ -20,7 +20,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux libraries for the app
         if: runner.os == 'Linux'
         run: |
@@ -29,7 +29,7 @@ jobs:
             libxcb-shape0-dev libxcb-xfixes0-dev libgtk-3-dev
       - name: Rust toolchain
         run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry

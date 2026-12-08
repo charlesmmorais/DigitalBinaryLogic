@@ -2,11 +2,15 @@
 # macOS when a version tag is pushed, and publishes them as a GitHub release:
 #
 #   git tag v0.1.0 && git push origin v0.1.0
+#
+# Run by hand (Actions tab, or `gh workflow run release.yml`), it does
+# everything but publish: the archives stay as workflow artifacts.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,7 +23,7 @@ jobs:
     name: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux libraries for the app
         run: |
           sudo apt-get update
@@ -46,7 +50,7 @@ jobs:
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux libraries for the app
         if: runner.os == 'Linux'
         run: |
@@ -82,7 +86,7 @@ jobs:
           cp README.md LICENSE LICENSE-DLS "$dir/"
           cp -R docs examples "$dir/"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}
           path: |
@@ -97,14 +101,15 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Create the release
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
